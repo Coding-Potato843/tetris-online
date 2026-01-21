@@ -330,6 +330,172 @@ app.get('/api/users', async (req, res) => {
 });
 
 // ==========================================
+// 관리자 API (데이터베이스 수정)
+// ==========================================
+
+/**
+ * 관리자 전용 데이터베이스 작업 실행 엔드포인트
+ * POST /api/admin/execute
+ * 요청 본문: {
+ *   adminKey: string,
+ *   operation: 'select' | 'insert' | 'update' | 'delete',
+ *   table: 'users' | 'score',
+ *   data: object (insert/update용),
+ *   where: object (select/update/delete용),
+ *   select: string (조회할 컬럼, 기본값: '*')
+ * }
+ */
+app.post('/api/admin/execute', async (req, res) => {
+    try {
+        // 관리자 키 검증
+        const { adminKey, operation, table, data, where, select } = req.body;
+
+        // 관리자 키 확인
+        if (!adminKey || adminKey !== process.env.ADMIN_SECRET_KEY) {
+            return res.status(403).json({
+                success: false,
+                error: '관리자 권한이 없습니다. 올바른 관리자 키를 제공해주세요.'
+            });
+        }
+
+        // 필수 파라미터 검증
+        if (!operation || !table) {
+            return res.status(400).json({
+                success: false,
+                error: 'operation과 table은 필수 항목입니다.'
+            });
+        }
+
+        // 지원하는 테이블 검증
+        const allowedTables = ['users', 'score'];
+        if (!allowedTables.includes(table)) {
+            return res.status(400).json({
+                success: false,
+                error: `지원하지 않는 테이블입니다. 사용 가능한 테이블: ${allowedTables.join(', ')}`
+            });
+        }
+
+        let result;
+
+        // 작업 유형에 따라 처리
+        switch (operation) {
+            case 'select':
+                // SELECT 작업
+                let query = supabase
+                    .from(table)
+                    .select(select || '*');
+
+                // WHERE 조건 추가
+                if (where) {
+                    Object.entries(where).forEach(([key, value]) => {
+                        query = query.eq(key, value);
+                    });
+                }
+
+                result = await query;
+                break;
+
+            case 'insert':
+                // INSERT 작업
+                if (!data) {
+                    return res.status(400).json({
+                        success: false,
+                        error: 'insert 작업에는 data가 필요합니다.'
+                    });
+                }
+
+                result = await supabase
+                    .from(table)
+                    .insert(Array.isArray(data) ? data : [data])
+                    .select();
+                break;
+
+            case 'update':
+                // UPDATE 작업
+                if (!data) {
+                    return res.status(400).json({
+                        success: false,
+                        error: 'update 작업에는 data가 필요합니다.'
+                    });
+                }
+
+                if (!where) {
+                    return res.status(400).json({
+                        success: false,
+                        error: 'update 작업에는 where 조건이 필요합니다. (안전성을 위해)'
+                    });
+                }
+
+                let updateQuery = supabase
+                    .from(table)
+                    .update(data);
+
+                // WHERE 조건 추가
+                Object.entries(where).forEach(([key, value]) => {
+                    updateQuery = updateQuery.eq(key, value);
+                });
+
+                result = await updateQuery.select();
+                break;
+
+            case 'delete':
+                // DELETE 작업
+                if (!where) {
+                    return res.status(400).json({
+                        success: false,
+                        error: 'delete 작업에는 where 조건이 필요합니다. (안전성을 위해)'
+                    });
+                }
+
+                let deleteQuery = supabase
+                    .from(table)
+                    .delete();
+
+                // WHERE 조건 추가
+                Object.entries(where).forEach(([key, value]) => {
+                    deleteQuery = deleteQuery.eq(key, value);
+                });
+
+                result = await deleteQuery.select();
+                break;
+
+            default:
+                return res.status(400).json({
+                    success: false,
+                    error: '지원하지 않는 작업입니다. 사용 가능한 작업: select, insert, update, delete'
+                });
+        }
+
+        // 에러 처리
+        if (result.error) {
+            console.error('데이터베이스 작업 에러:', result.error);
+            return res.status(500).json({
+                success: false,
+                error: '데이터베이스 작업 중 오류가 발생했습니다.',
+                details: result.error.message
+            });
+        }
+
+        // 성공 응답
+        res.json({
+            success: true,
+            operation: operation,
+            table: table,
+            data: result.data,
+            count: result.data ? result.data.length : 0
+        });
+
+    } catch (err) {
+        // 예상치 못한 에러 처리
+        console.error('관리자 API 에러:', err);
+        res.status(500).json({
+            success: false,
+            error: '서버 내부 오류가 발생했습니다.'
+        });
+    }
+});
+
+// ==========================================
 // 점수 관리 API
 // ==========================================
 

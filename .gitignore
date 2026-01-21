@@ -5,6 +5,9 @@
 .env.test
 .env.production
 
+# MCP 서버 설정 (데이터베이스 연결 정보 포함)
+.mcp.json
+
 # Node.js 의존성
 node_modules/
 

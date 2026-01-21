@@ -3,8 +3,13 @@
     "allow": [
       "Bash(npm install:*)",
       "Bash(curl:*)",
-      "Bash(npm start)"
+      "Bash(npm start)",
+      "Bash(git commit -m \"$\\(cat <<''EOF''\nInitial commit: Neon Tetris with user authentication and score tracking\n\nFeatures:\n- Neon-styled Tetris game with modern UI\n- User authentication \\(signup/login\\) with bcrypt password hashing\n- Score tracking and leaderboard system\n- Supabase integration for data persistence\n- Express server with RESTful API\n- LocalStorage for session management\n\nTech stack:\n- Frontend: HTML, CSS, Vanilla JavaScript\n- Backend: Node.js, Express\n- Database: Supabase \\(PostgreSQL\\)\n- Auth: bcrypt for password hashing\nEOF\n\\)\")"
     ]
   },
-  "outputStyle": "my-style"
+  "enabledMcpjsonServers": [
+    "postgres"
+  ],
+  "outputStyle": "my-style",
+  "enableAllProjectMcpServers": true
 }
