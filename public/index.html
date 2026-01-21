@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="네온 스타일의 현대적인 테트리스 게임">
+    <title>NEON TETRIS</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;500;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+    <div class="game-background">
+        <div class="grid-lines"></div>
+    </div>
+
+    <div class="game-container">
+        <!-- 로그인/회원가입 영역 -->
+        <div class="auth-section" id="authSection">
+            <!-- 로그인 전 화면 -->
+            <div class="auth-forms" id="authForms">
+                <div class="auth-form-group">
+                    <h3 class="auth-title">로그인</h3>
+                    <input type="text" id="loginUsername" class="auth-input" placeholder="유저이름">
+                    <input type="password" id="loginPassword" class="auth-input" placeholder="비밀번호">
+                    <button class="auth-button" id="loginButton">로그인</button>
+                </div>
+                <div class="auth-divider"></div>
+                <div class="auth-form-group">
+                    <h3 class="auth-title">회원가입</h3>
+                    <input type="text" id="signupUsername" class="auth-input" placeholder="유저이름">
+                    <input type="password" id="signupPassword" class="auth-input" placeholder="비밀번호">
+                    <button class="auth-button" id="signupButton">회원가입</button>
+                </div>
+            </div>
+
+            <!-- 로그인 후 화면 -->
+            <div class="auth-logged-in" id="authLoggedIn" style="display: none;">
+                <span class="welcome-message" id="welcomeMessage"></span>
+                <button class="auth-button logout" id="logoutButton">로그아웃</button>
+            </div>
+        </div>
+
+        <header class="game-header">
+            <h1 class="game-title">
+                <span class="neon-text cyan">N</span>
+                <span class="neon-text magenta">E</span>
+                <span class="neon-text green">O</span>
+                <span class="neon-text yellow">N</span>
+                <span class="title-space"></span>
+                <span class="neon-text cyan">T</span>
+                <span class="neon-text magenta">E</span>
+                <span class="neon-text green">T</span>
+                <span class="neon-text yellow">R</span>
+                <span class="neon-text orange">I</span>
+                <span class="neon-text cyan">S</span>
+            </h1>
+        </header>
+
+        <main class="game-main">
+            <aside class="side-panel left-panel">
+                <div class="panel-card score-panel">
+                    <h2 class="panel-title">SCORE</h2>
+                    <div class="panel-value" id="score">0</div>
+                </div>
+                <div class="panel-card level-panel">
+                    <h2 class="panel-title">LEVEL</h2>
+                    <div class="panel-value" id="level">1</div>
+                </div>
+                <div class="panel-card time-panel">
+                    <h2 class="panel-title">TIME</h2>
+                    <div class="panel-value" id="time">0:00</div>
+                </div>
+            </aside>
+
+            <div class="game-board-wrapper">
+                <div class="game-board-border">
+                    <canvas id="gameBoard" width="300" height="600"></canvas>
+                    <div class="game-overlay" id="gameOverlay">
+                        <div class="overlay-content">
+                            <h2 class="overlay-title" id="overlayTitle">NEON TETRIS</h2>
+                            <p class="overlay-subtitle" id="overlaySubtitle">Press START to play</p>
+                            <button class="neon-button" id="startButton">START</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <aside class="side-panel right-panel">
+                <div class="panel-card next-panel">
+                    <h2 class="panel-title">NEXT</h2>
+                    <div class="next-block-wrapper">
+                        <canvas id="nextBlock" width="120" height="120"></canvas>
+                    </div>
+                </div>
+                <div class="panel-card controls-panel">
+                    <h2 class="panel-title">CONTROLS</h2>
+                    <div class="controls-list">
+                        <div class="control-item">
+                            <span class="key">←→</span>
+                            <span class="action">이동</span>
+                        </div>
+                        <div class="control-item">
+                            <span class="key">↑</span>
+                            <span class="action">회전</span>
+                        </div>
+                        <div class="control-item">
+                            <span class="key">↓</span>
+                            <span class="action">소프트 드롭</span>
+                        </div>
+                        <div class="control-item">
+                            <span class="key">SPACE</span>
+                            <span class="action">하드 드롭</span>
+                        </div>
+                        <div class="control-item">
+                            <span class="key">P</span>
+                            <span class="action">일시정지</span>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+        </main>
+
+        <footer class="game-footer">
+            <p class="footer-text">Use arrow keys to play • Space for hard drop</p>
+        </footer>
+    </div>
+
+    <!-- Opal Analysis Modal -->
+    <div class="opal-modal" id="opalModal">
+        <div class="opal-modal-content">
+            <div class="opal-modal-header">
+                <h2 class="opal-title">📊 게임 분석</h2>
+                <button class="opal-close-btn" id="opalCloseBtn">✕</button>
+            </div>
+            <div class="opal-stats" id="opalStats">
+                <div class="stat-item">
+                    <span class="stat-label">최종 점수</span>
+                    <span class="stat-value" id="finalScore">0</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">도달 레벨</span>
+                    <span class="stat-value" id="finalLevel">1</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">플레이 시간</span>
+                    <span class="stat-value" id="finalTime">0:00</span>
+                </div>
+            </div>
+            <div class="opal-action-container">
+                <p class="opal-description">Google Opal에서 상세한 게임 분석 결과를 확인하세요!</p>
+                <button class="neon-button opal-open-btn" id="openOpalBtn">
+                    🔗 Opal 분석 열기
+                </button>
+            </div>
+            <div class="opal-modal-footer">
+                <button class="neon-button secondary" id="playAgainBtn">다시 플레이</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="game.js"></script>
+</body>
+
+</html>
