@@ -575,7 +575,7 @@ class TetrisGame {
         }
 
         try {
-            // 서버에 점수 저장 요청
+            // 서버에 점수 및 플레이 시간 저장 요청
             const response = await fetch('/api/scores', {
                 method: 'POST',
                 headers: {
@@ -584,7 +584,8 @@ class TetrisGame {
                 },
                 body: JSON.stringify({
                     userId: user.id,
-                    score: this.state.finalResults.score
+                    score: this.state.finalResults.score,
+                    playTime: this.state.finalResults.playTime // 플레이 시간 추가 (초 단위)
                 })
             });
 
@@ -592,15 +593,30 @@ class TetrisGame {
 
             if (result.success) {
                 console.log('점수 저장 성공:', result.data);
-                // 점수 저장 성공 알림 (선택사항)
-                setTimeout(() => {
-                    alert(`점수가 저장되었습니다! (${this.state.finalResults.score}점)`);
-                }, 1500);
+
+                // 최고 기록 갱신 여부에 따라 다른 메시지 표시
+                if (result.isNewRecord) {
+                    const minutes = Math.floor(this.state.finalResults.playTime / 60);
+                    const seconds = this.state.finalResults.playTime % 60;
+                    const timeStr = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+
+                    setTimeout(() => {
+                        alert(`역대 최고 기록 갱신!\n점수: ${this.state.finalResults.score}점\n플레이 시간: ${timeStr}`);
+                    }, 1500);
+                } else {
+                    setTimeout(() => {
+                        alert(`최고 기록을 갱신하지 못했습니다.\n현재 점수: ${result.currentScore}점\n최고 점수: ${result.highScore}점`);
+                    }, 1500);
+                }
             } else {
                 console.error('점수 저장 실패:', result.error);
             }
         } catch (error) {
             console.error('점수 저장 에러:', error);
+            // 서버 연결 실패 시 사용자에게 안내
+            setTimeout(() => {
+                alert('서버가 꺼져있습니다. 직접 사이트에 접속 바랍니다.');
+            }, 1500);
         }
     }
 

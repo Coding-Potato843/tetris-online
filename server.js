@@ -513,13 +513,19 @@ app.post('/api/admin/execute', async (req, res) => {
 // ==========================================
 
 /**
- * 게임 점수 저장 엔드포인트
+ * 게임 점수 저장 엔드포인트 (역대 최고 기록만 저장)
  * POST /api/scores
- * 요청 본문: { userId: string, score: number }
+ * 요청 본문: { userId: string, score: number, playTime: number }
  * 요청 헤더: { 'x-client-key': string }
  *
  * 주의: 이 API는 게임 오버 시 자동으로만 호출됩니다.
  * Claude Code나 외부 도구에서 직접 호출할 수 없습니다.
+ *
+ * 역대 최고 기록 로직:
+ * 1. 해당 유저의 기존 점수가 없으면 새로 추가 (INSERT)
+ * 2. 기존 점수가 있으면:
+ *    - 새 점수가 더 높으면 기존 기록을 업데이트 (UPDATE) - 점수와 플레이 시간 모두 갱신
+ *    - 새 점수가 더 낮거나 같으면 저장하지 않음 (무시) - 점수와 플레이 시간 모두 유지
  */
 app.post('/api/scores', async (req, res) => {
     try {
@@ -532,8 +538,8 @@ app.post('/api/scores', async (req, res) => {
             });
         }
 
-        // 클라이언트에서 전송된 점수 데이터 추출
-        const { userId, score } = req.body;
+        // 클라이언트에서 전송된 점수 데이터 추출 (playTime 추가)
+        const { userId, score, playTime } = req.body;
 
         // 입력 데이터 유효성 검사
         if (!userId || score === undefined) {
@@ -543,32 +549,121 @@ app.post('/api/scores', async (req, res) => {
             });
         }
 
-        // Supabase의 scores 테이블에 점수 데이터 삽입
-        const { data, error } = await supabase
-            .from('score')
-            .insert([
-                {
-                    user_id: userId,
-                    score: score
-                }
-            ])
-            .select(); // 삽입된 데이터를 반환받기 위해 select() 추가
-
-        // 에러 처리
-        if (error) {
-            console.error('점수 저장 에러:', error);
-            return res.status(500).json({
+        // playTime 유효성 검사 (선택사항이지만, 제공되면 양수여야 함)
+        if (playTime !== undefined && (typeof playTime !== 'number' || playTime < 0)) {
+            return res.status(400).json({
                 success: false,
-                error: '점수 저장 중 오류가 발생했습니다.',
-                details: error.message
+                error: 'playTime은 0 이상의 숫자여야 합니다.'
             });
         }
 
-        // 성공 응답
-        res.status(201).json({
+        // 1단계: 해당 유저의 기존 최고 점수 조회
+        const { data: existingScores, error: selectError } = await supabase
+            .from('score')
+            .select('*')
+            .eq('user_id', userId)
+            .order('score', { ascending: false }) // 점수 내림차순 정렬
+            .limit(1); // 최고 점수 1개만 조회
+
+        // 조회 중 에러 발생
+        if (selectError) {
+            console.error('기존 점수 조회 에러:', selectError);
+            return res.status(500).json({
+                success: false,
+                error: '점수 조회 중 오류가 발생했습니다.',
+                details: selectError.message
+            });
+        }
+
+        // 2단계: 기존 점수가 없는 경우 - 새로 추가 (INSERT)
+        if (!existingScores || existingScores.length === 0) {
+            // 삽입할 데이터 구성 (playTime 포함)
+            const insertPayload = {
+                user_id: userId,
+                score: score
+            };
+
+            // playTime이 제공된 경우에만 추가
+            if (playTime !== undefined) {
+                insertPayload.play_time = playTime;
+            }
+
+            const { data: insertData, error: insertError } = await supabase
+                .from('score')
+                .insert([insertPayload])
+                .select();
+
+            // 삽입 에러 처리
+            if (insertError) {
+                console.error('점수 삽입 에러:', insertError);
+                return res.status(500).json({
+                    success: false,
+                    error: '점수 저장 중 오류가 발생했습니다.',
+                    details: insertError.message
+                });
+            }
+
+            // 첫 점수 저장 성공
+            return res.status(201).json({
+                success: true,
+                message: '첫 점수가 성공적으로 저장되었습니다.',
+                isNewRecord: true,
+                data: insertData[0]
+            });
+        }
+
+        // 3단계: 기존 점수가 있는 경우
+        const currentHighScore = existingScores[0];
+        const existingScore = currentHighScore.score;
+
+        // 3-1: 새 점수가 기존 최고 점수보다 높은 경우 - 업데이트 (UPDATE)
+        if (score > existingScore) {
+            // 업데이트할 데이터 구성 (점수, 플레이 시간, 갱신 시각)
+            const updatePayload = {
+                score: score,
+                created_at: new Date().toISOString() // 기록 갱신 시각 업데이트
+            };
+
+            // playTime이 제공된 경우에만 업데이트
+            if (playTime !== undefined) {
+                updatePayload.play_time = playTime;
+            }
+
+            const { data: updateData, error: updateError } = await supabase
+                .from('score')
+                .update(updatePayload)
+                .eq('id', currentHighScore.id) // 기존 레코드의 id로 업데이트
+                .select();
+
+            // 업데이트 에러 처리
+            if (updateError) {
+                console.error('점수 업데이트 에러:', updateError);
+                return res.status(500).json({
+                    success: false,
+                    error: '점수 업데이트 중 오류가 발생했습니다.',
+                    details: updateError.message
+                });
+            }
+
+            // 최고 기록 갱신 성공
+            return res.status(200).json({
+                success: true,
+                message: '역대 최고 기록을 갱신했습니다!',
+                isNewRecord: true,
+                previousScore: existingScore,
+                previousPlayTime: currentHighScore.play_time,
+                data: updateData[0]
+            });
+        }
+
+        // 3-2: 새 점수가 기존 최고 점수보다 낮거나 같은 경우 - 저장하지 않음
+        return res.status(200).json({
             success: true,
-            message: '점수가 성공적으로 저장되었습니다.',
-            data: data[0]
+            message: '최고 기록을 갱신하지 못했습니다.',
+            isNewRecord: false,
+            currentScore: score,
+            highScore: existingScore,
+            data: currentHighScore
         });
 
     } catch (err) {
