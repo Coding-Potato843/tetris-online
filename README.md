@@ -63,6 +63,12 @@ SUPABASE_ANON_KEY=your_supabase_anon_key
 
 # 서버 포트
 PORT=3000
+
+# 클라이언트 시크릿 키 (프론트엔드 전용 API 접근)
+CLIENT_SECRET_KEY=tetris_game_client_2024
+
+# 관리자 비밀 키 (데이터베이스 수정 권한)
+ADMIN_SECRET_KEY=your_admin_secret_key
 ```
 
 ### 4. Supabase 데이터베이스 설정
@@ -101,7 +107,9 @@ ALTER TABLE score DISABLE ROW LEVEL SECURITY;
 npm start
 ```
 
-서버가 실행되면 브라우저에서 `http://localhost:3000`으로 접속하세요.
+서버가 실행되면 브라우저에서 `https://tetris-online-x8r8.onrender.com/`으로 접속하세요.
+
+**주의**: 무료 요금제를 사용하므로 접속자가 오랫동안 없으면 서버가 자동으로 중지됩니다. 서버가 꺼져있다면 직접 사이트에 접속하여 서버를 깨워주세요.
 
 ## 🎮 게임 방법
 

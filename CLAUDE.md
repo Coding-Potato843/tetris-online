@@ -1,0 +1,180 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## 프로젝트 개요
+
+네온 스타일의 테트리스 게임으로, Supabase를 사용한 사용자 인증 및 점수 추적 시스템이 통합되어 있습니다.
+
+## 개발 명령어
+
+### 서버 실행
+```bash
+npm start
+```
+- Express 서버를 포트 3000에서 시작합니다
+- `https://tetris-online-x8r8.onrender.com/`으로 게임에 접속할 수 있습니다
+- 주의: 무료 요금제 사용으로 인해 접속자가 오랫동안 없으면 서버가 자동으로 중지될 수 있습니다
+
+### 의존성 설치
+```bash
+npm install
+```
+
+## 아키텍처 개요
+
+### 3계층 구조
+
+**Frontend (Vanilla JavaScript)**
+- `public/game.js`: 게임 엔진 및 인증 관리자를 포함한 단일 파일
+  - `GameState`: 게임 보드, 점수, 레벨 관리
+  - `Tetromino`: 테트로미노 조각 및 회전 로직 (wall-kick 시스템 포함)
+  - `TetrisGame`: 메인 게임 루프 (requestAnimationFrame), 충돌 감지, 라인 클리어
+  - `AuthManager`: localStorage 기반 세션 관리
+- `public/styles.css`: 네온 글로우 효과를 위한 CSS 변수 및 멀티 레이어 텍스트 섀도우
+- `public/index.html`: Canvas 게임 보드 (300x600) 및 인증 UI
+
+**Backend (Express.js)**
+- `server.js`: 모든 API 엔드포인트 및 미들웨어
+  - RESTful API (`/api/users`, `/api/login`, `/api/scores`)
+  - 관리자 엔드포인트: `POST /api/admin/execute` (ADMIN_SECRET_KEY 필요)
+  - bcrypt를 사용한 비밀번호 해싱 (10 솔트 라운드)
+
+**Database (Supabase PostgreSQL)**
+- `users` 테이블: id (UUID), username (UNIQUE), passward (bcrypt 해시), created_at
+- `score` 테이블: id, user_id (FK), score (BIGINT), created_at
+- 주의: `passward`는 오타이지만 실제 컬럼명입니다
+
+### 인증 흐름
+
+1. 클라이언트: 로그인/회원가입 요청 → `POST /api/login` 또는 `POST /api/users`
+2. 서버: bcrypt로 비밀번호 검증/해싱 → Supabase에 쿼리
+3. 클라이언트: 사용자 정보를 localStorage에 JSON으로 저장
+4. 게임 오버 시: `POST /api/scores`로 점수 자동 저장 (로그인된 경우)
+
+### 게임 메커니즘
+
+- **테트로미노**: 7가지 타입 (I, O, T, S, Z, J, L), 각각 고유한 네온 색상 및 글로우
+- **회전 시스템**: wall-kick 알고리즘 (5가지 오프셋 시도)
+- **점수 계산**:
+  - 1줄: 100 × 레벨
+  - 2줄: 300 × 레벨
+  - 3줄: 500 × 레벨
+  - 4줄 (테트리스): 800 × 레벨
+- **레벨 진행**: 10줄마다 레벨업, 드롭 속도 -50ms (최소 100ms)
+- **고스트 피스**: 반투명 프리뷰로 착지 위치 표시
+
+## 서버 상태 관리
+
+### 배포 환경 (Render 무료 요금제)
+- 서버 주소: `https://tetris-online-x8r8.onrender.com/`
+- 무료 요금제 사용으로 인해 15분간 요청이 없으면 서버가 자동으로 중지됩니다
+- 중지된 서버는 다음 요청 시 자동으로 재시작됩니다 (약 30초-1분 소요)
+
+### 서버 연결 실패 시 처리
+- API 호출 실패 시 "서버가 꺼져있습니다. 직접 사이트에 접속 바랍니다."라는 경고문 표시
+- 사용자가 직접 사이트(https://tetris-online-x8r8.onrender.com/)에 접속하여 서버를 깨워야 함
+
+## 데이터베이스 관리
+
+### Claude Code의 데이터 조작 제한
+
+**절대 금지 사항:**
+1. **POST /api/users** API를 Claude Code로 직접 호출하지 않습니다
+   - 이유: 웹사이트 회원가입 폼 전용이며, 클라이언트 시크릿 키가 필요합니다
+   - 대안: MCP 도구 `mcp__admin-db__admin_db_execute` 사용 (관리자 비밀번호 필요)
+
+2. **POST /api/scores** API를 Claude Code로 직접 호출하지 않습니다
+   - 이유: 게임 오버 시 자동 저장 전용이며, 클라이언트 시크릿 키가 필요합니다
+   - 대안: MCP 도구 `mcp__admin-db__admin_db_execute` 사용 (관리자 비밀번호 필요)
+
+3. **curl, Bash, 또는 어떤 수단으로도** 위 두 API를 직접 호출하지 않습니다
+
+### MCP 도구를 사용한 관리자 작업
+
+데이터베이스에 데이터를 추가, 수정, 삭제(INSERT, UPDATE, DELETE)할 때는 **반드시** 사용자에게 관리자 비밀번호를 먼저 요청해야 합니다.
+
+**사용 가능한 MCP 도구:**
+- `mcp__admin-db__admin_db_execute`: 관리자 권한으로 DB 작업 수행
+  - 파라미터: `adminKey`, `operation` (select/insert/update/delete), `table` (users/score), `data`, `where`
+  - UPDATE/DELETE는 where 조건 필수 (안전 장치)
+
+**작업 흐름:**
+1. 사용자가 DB 수정/삭제/추가 요청
+2. 관리자 비밀번호(ADMIN_SECRET_KEY) 요청
+3. 비밀번호 확인 후 MCP 도구 호출
+4. 결과 보고
+
+**읽기 전용 쿼리:**
+- `mcp__postgres__query`: SQL 직접 실행 (SELECT만 가능)
+
+### 환경 변수
+
+`.env` 파일 필수 항목:
+```env
+SUPABASE_URL=your_supabase_project_url
+SUPABASE_ANON_KEY=your_supabase_anon_key
+PORT=3000
+CLIENT_SECRET_KEY=tetris_game_client_2024
+ADMIN_SECRET_KEY=your_admin_secret_key
+```
+
+**CLIENT_SECRET_KEY**: 프론트엔드 전용 API(회원가입, 점수 저장) 보호용 키입니다. public/game.js에 하드코딩되어 있으며, Claude Code의 직접 호출을 방지합니다.
+
+## 주요 주의사항
+
+### 보안
+- 비밀번호는 bcrypt로 해싱된 상태로만 저장
+- ADMIN_SECRET_KEY는 절대 하드코딩하지 말 것
+- 프로덕션 환경에서는 RLS 활성화 권장
+- localStorage는 XSS에 취약하므로 프로덕션에서는 HTTP-only 쿠키 고려
+
+### 코드 스타일
+- 네온 효과: CSS 변수 `--neon-*` 및 `--glow-*` 사용
+- Canvas 렌더링: `shadowBlur`로 글로우 효과 구현
+- 모든 API는 JSON으로 통신
+
+### 데이터베이스
+- `users.passward`는 오타지만 실제 컬럼명이므로 수정 시 마이그레이션 필요
+- RLS는 개발 환경에서 비활성화됨
+- score 테이블은 user_id 외래키로 users와 연결
+
+## API 엔드포인트
+
+### 인증
+- `POST /api/users` - 회원가입 (body: username, password)
+  - **중요**: Claude Code는 이 API를 절대 직접 호출하지 않습니다. 웹사이트 회원가입 폼 전용입니다.
+  - 클라이언트 키 필요: `x-client-key` 헤더
+- `POST /api/login` - 로그인 (body: username, password)
+  - 공개 API (클라이언트 키 불필요)
+
+### 사용자
+- `GET /api/users/:userId` - 사용자 조회
+- `GET /api/users?username=이름` - 사용자 검색
+
+### 점수
+- `POST /api/scores` - 점수 저장 (body: userId, score)
+  - **중요**: Claude Code는 이 API를 절대 직접 호출하지 않습니다. 게임 오버 시 자동 저장 전용입니다.
+  - 클라이언트 키 필요: `x-client-key` 헤더
+- `GET /api/scores/top?limit=10` - 리더보드 (공개 API)
+- `GET /api/scores/user/:userId` - 특정 사용자 점수 조회 (공개 API)
+
+### 관리자
+- `POST /api/admin/execute` - DB 작업 (header: adminKey 또는 body: adminKey)
+
+### 상태
+- `GET /api/status` - 서버 상태 확인
+
+## 파일 구조 핵심
+
+```
+/home/tetris-project/
+├── server.js              # Express 서버 (720줄) - 모든 API 로직
+├── public/
+│   ├── game.js           # 게임 엔진 (1025줄) - GameState, Tetromino, TetrisGame, AuthManager
+│   ├── styles.css        # 네온 스타일 (968줄) - CSS 변수, 애니메이션
+│   └── index.html        # UI 구조 (170줄)
+├── mcp-admin-db.js       # MCP 관리자 도구 (210줄)
+├── .env                  # 환경 변수 (git 제외)
+└── package.json          # 의존성
+```

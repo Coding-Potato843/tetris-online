@@ -164,8 +164,8 @@ rl.on('line', async (line) => {
 
       if (name === 'admin_db_execute') {
         try {
-          // localhost:3000으로 API 호출
-          const result = await postRequest('http://localhost:3000/api/admin/execute', args);
+          // 배포된 서버로 API 호출
+          const result = await postRequest('https://tetris-online-x8r8.onrender.com/api/admin/execute', args);
 
           sendResponse(request.id, {
             content: [

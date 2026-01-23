@@ -579,7 +579,8 @@ class TetrisGame {
             const response = await fetch('/api/scores', {
                 method: 'POST',
                 headers: {
-                    'Content-Type': 'application/json'
+                    'Content-Type': 'application/json',
+                    'x-client-key': 'tetris_game_client_2024'
                 },
                 body: JSON.stringify({
                     userId: user.id,
@@ -952,7 +953,8 @@ class AuthManager {
             const response = await fetch('/api/users', {
                 method: 'POST',
                 headers: {
-                    'Content-Type': 'application/json'
+                    'Content-Type': 'application/json',
+                    'x-client-key': 'tetris_game_client_2024'
                 },
                 body: JSON.stringify({ username, password })
             });

@@ -80,9 +80,22 @@ app.get('/api/status', (req, res) => {
  * 새 유저 등록 엔드포인트
  * POST /api/users
  * 요청 본문: { username: string, password: string }
+ * 요청 헤더: { 'x-client-key': string }
+ *
+ * 주의: 이 API는 프론트엔드 회원가입 폼에서만 호출 가능합니다.
+ * Claude Code나 외부 도구에서 직접 호출할 수 없습니다.
  */
 app.post('/api/users', async (req, res) => {
     try {
+        // 클라이언트 키 검증 (프론트엔드에서만 접근 가능)
+        const clientKey = req.headers['x-client-key'];
+        if (!clientKey || clientKey !== process.env.CLIENT_SECRET_KEY) {
+            return res.status(403).json({
+                success: false,
+                error: '접근 권한이 없습니다. 웹사이트를 통해 회원가입해주세요.'
+            });
+        }
+
         // 클라이언트에서 전송된 유저 데이터 추출
         const { username, password } = req.body;
 
@@ -503,9 +516,22 @@ app.post('/api/admin/execute', async (req, res) => {
  * 게임 점수 저장 엔드포인트
  * POST /api/scores
  * 요청 본문: { userId: string, score: number }
+ * 요청 헤더: { 'x-client-key': string }
+ *
+ * 주의: 이 API는 게임 오버 시 자동으로만 호출됩니다.
+ * Claude Code나 외부 도구에서 직접 호출할 수 없습니다.
  */
 app.post('/api/scores', async (req, res) => {
     try {
+        // 클라이언트 키 검증 (프론트엔드에서만 접근 가능)
+        const clientKey = req.headers['x-client-key'];
+        if (!clientKey || clientKey !== process.env.CLIENT_SECRET_KEY) {
+            return res.status(403).json({
+                success: false,
+                error: '접근 권한이 없습니다. 게임을 통해서만 점수를 저장할 수 있습니다.'
+            });
+        }
+
         // 클라이언트에서 전송된 점수 데이터 추출
         const { userId, score } = req.body;
 
