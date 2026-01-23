@@ -139,17 +139,31 @@
                 <button class="opal-close-btn" id="opalCloseBtn">✕</button>
             </div>
             <div class="opal-stats" id="opalStats">
-                <div class="stat-item">
-                    <span class="stat-label">최종 점수</span>
-                    <span class="stat-value" id="finalScore">0</span>
+                <div class="stat-section">
+                    <h3 class="stat-section-title">이번 플레이 결과</h3>
+                    <div class="stat-item">
+                        <span class="stat-label">점수</span>
+                        <span class="stat-value" id="currentPlayScore">0</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">플레이 시간</span>
+                        <span class="stat-value" id="currentPlayTime">0:00</span>
+                    </div>
+                </div>
+                <div class="stat-section">
+                    <h3 class="stat-section-title">역대 최고 기록</h3>
+                    <div class="stat-item">
+                        <span class="stat-label">최고 점수</span>
+                        <span class="stat-value" id="highScore">0</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">기록 당시 플레이 시간</span>
+                        <span class="stat-value" id="highScorePlayTime">0:00</span>
+                    </div>
                 </div>
                 <div class="stat-item">
                     <span class="stat-label">도달 레벨</span>
                     <span class="stat-value" id="finalLevel">1</span>
-                </div>
-                <div class="stat-item">
-                    <span class="stat-label">플레이 시간</span>
-                    <span class="stat-value" id="finalTime">0:00</span>
                 </div>
             </div>
             <div class="opal-action-container">

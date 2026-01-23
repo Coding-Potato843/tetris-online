@@ -68,6 +68,66 @@ npm install
 - **레벨 진행**: 10줄마다 레벨업, 드롭 속도 -50ms (최소 100ms)
 - **고스트 피스**: 반투명 프리뷰로 착지 위치 표시
 
+### 게임 오버 및 점수 표시 시스템
+
+**게임 오버 시 흐름:**
+1. 게임이 종료되면 `endGame()` 함수가 호출됩니다
+2. 플레이 시간을 계산하고 최종 결과를 `finalResults`에 저장합니다
+3. 로그인된 사용자인 경우 `saveScore()` 함수로 점수를 서버에 전송합니다
+4. 1초 후 "게임 분석" 모달 창이 자동으로 표시됩니다
+
+**점수 표시 방식 (게임 분석 창):**
+
+게임 오버 시 브라우저 alert 대신 모달 창에 다음 4가지 정보를 표시합니다:
+
+1. **이번 플레이 결과**
+   - 현재 플레이 점수: 방금 종료된 게임의 점수
+   - 현재 플레이 시간: 방금 종료된 게임의 플레이 시간 (MM:SS 형식)
+
+2. **역대 최고 기록** (DB에서 가져온 값)
+   - 최고 점수: DB에 저장된 사용자의 역대 최고 점수
+   - 기록 당시 플레이 시간: 최고 점수를 세웠을 당시의 플레이 시간 (MM:SS 형식)
+
+3. **도달 레벨**: 방금 종료된 게임에서 도달한 레벨
+
+**서버 응답 처리 로직:**
+
+`saveScore()` 함수는 서버 응답에서 DB의 최고 기록 정보를 추출합니다:
+
+- **최고 기록 갱신 성공** (`isNewRecord: true`):
+  - `previousScore`: 갱신 전 DB에 있던 최고 점수 (갱신되기 전 값)
+  - `previousPlayTime`: 갱신 전 DB에 있던 플레이 시간
+  - 첫 플레이인 경우: 현재 점수가 최고 기록으로 표시됨
+
+- **최고 기록 갱신 실패** (`isNewRecord: false`):
+  - `data.score`: DB에 저장된 최고 점수 (그대로 유지)
+  - `data.play_time`: DB에 저장된 플레이 시간 (그대로 유지)
+
+- **비로그인 상태 또는 서버 오류**:
+  - 최고 기록 정보를 0으로 표시
+
+**UI 구현 세부사항:**
+
+- HTML: `index.html`의 `#opalModal` 요소
+  - 두 개의 `.stat-section`으로 구분 (이번 플레이 / 역대 최고)
+  - 각 섹션에는 `.stat-section-title` (네온 마젠타 효과)
+  - `.stat-item`은 수평 레이아웃으로 레이블과 값을 좌우 배치
+
+- JavaScript: `game.js`
+  - `GameState.finalResults`: 현재 플레이 결과 + DB 최고 기록 저장
+  - `saveScore()`: 서버 응답에서 DB 정보 추출 및 저장
+  - `showOpalModal()`: 모든 정보를 UI에 표시
+
+- CSS: `styles.css`
+  - `.stat-section`: 섹션 그룹화 (배경, 테두리, 여백)
+  - `.stat-section-title`: 네온 마젠타 글로우 효과
+  - `.stat-item`: 수평 플렉스 레이아웃
+
+**주의사항:**
+- 브라우저 alert는 완전히 제거되었습니다
+- 모든 결과 표시는 "게임 분석" 모달 창에서만 이루어집니다
+- 최고 기록은 항상 DB에 저장된 값을 기준으로 표시됩니다 (서버에서 가져온 데이터 사용)
+
 ## 서버 상태 관리
 
 ### 배포 환경 (Render 무료 요금제)
@@ -223,7 +283,11 @@ ADMIN_SECRET_KEY=your_admin_secret_key
     - 첫 플레이: 새 레코드 생성 (INSERT)
     - 최고 기록 갱신: 점수와 플레이 시간 업데이트 (UPDATE)
     - 최고 기록 미달: 저장하지 않음
-  - 응답: `{ success: true, isNewRecord: boolean, message: string }`
+  - 응답 형식:
+    - 첫 플레이 성공: `{ success: true, isNewRecord: true, message: "첫 점수가 성공적으로 저장되었습니다.", data: {...} }`
+    - 최고 기록 갱신: `{ success: true, isNewRecord: true, message: "역대 최고 기록을 갱신했습니다!", previousScore: number, previousPlayTime: number, data: {...} }`
+    - 최고 기록 미달: `{ success: true, isNewRecord: false, message: "최고 기록을 갱신하지 못했습니다.", currentScore: number, highScore: number, data: {...} }`
+  - 프론트엔드는 이 응답에서 `previousScore`/`previousPlayTime` 또는 `data.score`/`data.play_time`을 추출하여 게임 분석 창에 표시합니다
 - `GET /api/scores/top?limit=10` - 리더보드 (공개 API)
 - `GET /api/scores/user/:userId` - 특정 사용자 점수 조회 (공개 API)
 

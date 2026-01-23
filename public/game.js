@@ -120,7 +120,10 @@ class GameState {
         this.finalResults = {
             score: 0,
             level: 1,
-            playTime: 0
+            playTime: 0,
+            // DB에서 가져온 최고 기록 정보
+            highScore: 0,
+            highScorePlayTime: 0
         };
     }
 
@@ -183,9 +186,11 @@ class TetrisGame {
         this.openOpalBtn = document.getElementById('openOpalBtn');
         this.opalCloseBtn = document.getElementById('opalCloseBtn');
         this.playAgainBtn = document.getElementById('playAgainBtn');
-        this.finalScoreElement = document.getElementById('finalScore');
+        this.currentPlayScoreElement = document.getElementById('currentPlayScore');
+        this.currentPlayTimeElement = document.getElementById('currentPlayTime');
+        this.highScoreElement = document.getElementById('highScore');
+        this.highScorePlayTimeElement = document.getElementById('highScorePlayTime');
         this.finalLevelElement = document.getElementById('finalLevel');
-        this.finalTimeElement = document.getElementById('finalTime');
 
         // Opal URL
         this.opalUrl = 'https://opal.google/?flow=drive:/1K-sS6x5YTAj3ZSfayRJAd3OYYByA6zc1&shared&mode=app';
@@ -238,13 +243,25 @@ class TetrisGame {
     showOpalModal() {
         // Update final stats from saved results (not current state which may be reset)
         const results = this.state.finalResults;
-        this.finalScoreElement.textContent = results.score;
-        this.finalLevelElement.textContent = results.level;
 
-        // Format play time as MM:SS
-        const minutes = Math.floor(results.playTime / 60);
-        const seconds = results.playTime % 60;
-        this.finalTimeElement.textContent = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+        // 이번 플레이 결과
+        this.currentPlayScoreElement.textContent = results.score;
+
+        // 이번 플레이 시간 (MM:SS 형식)
+        const currentMinutes = Math.floor(results.playTime / 60);
+        const currentSeconds = results.playTime % 60;
+        this.currentPlayTimeElement.textContent = `${currentMinutes}:${currentSeconds.toString().padStart(2, '0')}`;
+
+        // 역대 최고 기록 (DB에서 가져온 값)
+        this.highScoreElement.textContent = results.highScore;
+
+        // 최고 기록 당시 플레이 시간 (MM:SS 형식)
+        const highMinutes = Math.floor(results.highScorePlayTime / 60);
+        const highSeconds = results.highScorePlayTime % 60;
+        this.highScorePlayTimeElement.textContent = `${highMinutes}:${highSeconds.toString().padStart(2, '0')}`;
+
+        // 도달 레벨
+        this.finalLevelElement.textContent = results.level;
 
         // Show modal
         this.opalModal.classList.add('active');
@@ -567,10 +584,10 @@ class TetrisGame {
         const user = window.authManager ? window.authManager.getCurrentUser() : null;
 
         if (!user) {
-            // 로그인하지 않은 경우 알림 표시
-            setTimeout(() => {
-                alert('로그인 후 점수를 저장하세요!');
-            }, 1500);
+            // 로그인하지 않은 경우 최고 기록 정보를 0으로 설정
+            this.state.finalResults.highScore = 0;
+            this.state.finalResults.highScorePlayTime = 0;
+            console.log('로그인하지 않았습니다. 점수가 저장되지 않습니다.');
             return;
         }
 
@@ -594,29 +611,34 @@ class TetrisGame {
             if (result.success) {
                 console.log('점수 저장 성공:', result.data);
 
-                // 최고 기록 갱신 여부에 따라 다른 메시지 표시
+                // DB에서 가져온 최고 기록 정보를 저장
                 if (result.isNewRecord) {
-                    const minutes = Math.floor(this.state.finalResults.playTime / 60);
-                    const seconds = this.state.finalResults.playTime % 60;
-                    const timeStr = `${minutes}:${seconds.toString().padStart(2, '0')}`;
-
-                    setTimeout(() => {
-                        alert(`역대 최고 기록 갱신!\n점수: ${this.state.finalResults.score}점\n플레이 시간: ${timeStr}`);
-                    }, 1500);
+                    // 최고 기록 갱신 성공
+                    if (result.previousScore !== undefined) {
+                        // 기존 기록이 있었던 경우 - 갱신 전 DB 값 사용
+                        this.state.finalResults.highScore = result.previousScore;
+                        this.state.finalResults.highScorePlayTime = result.previousPlayTime || 0;
+                    } else {
+                        // 첫 플레이인 경우 - 현재 점수가 최고 기록
+                        this.state.finalResults.highScore = this.state.finalResults.score;
+                        this.state.finalResults.highScorePlayTime = this.state.finalResults.playTime;
+                    }
                 } else {
-                    setTimeout(() => {
-                        alert(`최고 기록을 갱신하지 못했습니다.\n현재 점수: ${result.currentScore}점\n최고 점수: ${result.highScore}점`);
-                    }, 1500);
+                    // 최고 기록 갱신 실패 - DB의 최고 기록 사용
+                    this.state.finalResults.highScore = result.data.score || result.highScore || 0;
+                    this.state.finalResults.highScorePlayTime = result.data.play_time || 0;
                 }
             } else {
                 console.error('점수 저장 실패:', result.error);
+                // 저장 실패 시 최고 기록 정보를 0으로 설정
+                this.state.finalResults.highScore = 0;
+                this.state.finalResults.highScorePlayTime = 0;
             }
         } catch (error) {
             console.error('점수 저장 에러:', error);
-            // 서버 연결 실패 시 사용자에게 안내
-            setTimeout(() => {
-                alert('서버가 꺼져있습니다. 직접 사이트에 접속 바랍니다.');
-            }, 1500);
+            // 서버 연결 실패 시 최고 기록 정보를 0으로 설정
+            this.state.finalResults.highScore = 0;
+            this.state.finalResults.highScorePlayTime = 0;
         }
     }
 
