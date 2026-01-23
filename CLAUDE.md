@@ -42,15 +42,19 @@ npm install
 
 **Database (Supabase PostgreSQL)**
 - `users` 테이블: id (UUID), username (UNIQUE), passward (bcrypt 해시), created_at
-- `score` 테이블: id, user_id (FK), score (BIGINT), created_at
+- `score` 테이블: id, user_id (FK), score (BIGINT), play_time (INT), created_at
 - 주의: `passward`는 오타이지만 실제 컬럼명입니다
+- 점수 저장 방식: 사용자당 최고 기록만 유지 (매번 추가하지 않음)
 
 ### 인증 흐름
 
 1. 클라이언트: 로그인/회원가입 요청 → `POST /api/login` 또는 `POST /api/users`
 2. 서버: bcrypt로 비밀번호 검증/해싱 → Supabase에 쿼리
 3. 클라이언트: 사용자 정보를 localStorage에 JSON으로 저장
-4. 게임 오버 시: `POST /api/scores`로 점수 자동 저장 (로그인된 경우)
+4. 게임 오버 시: `POST /api/scores`로 최고 기록 갱신 시도 (로그인된 경우)
+   - 첫 플레이: 새 레코드 생성 (INSERT)
+   - 최고 기록 갱신: 점수와 플레이 시간 업데이트 (UPDATE)
+   - 최고 기록 미달: 저장하지 않음
 
 ### 게임 메커니즘
 
@@ -97,12 +101,14 @@ npm install
 |--------|------------|----------|--------|----------|------|
 | id | bigint | NO | - | PRIMARY KEY, UNIQUE | 점수 기록 고유 식별자 |
 | user_id | uuid | NO | - | FOREIGN KEY → users(id) | 사용자 참조 |
-| score | bigint | YES | 0 | - | 게임 점수 |
+| score | bigint | YES | 0 | - | 게임 점수 (역대 최고 기록) |
+| play_time | integer | YES | 0 | - | 플레이 시간 (초 단위) |
 | created_at | timestamp with time zone | NO | now() | - | 점수 기록 시각 |
 
 **관계:**
 - `user_id`는 `users.id`를 참조하는 외래 키입니다
-- 한 사용자는 여러 점수 기록을 가질 수 있습니다 (1:N 관계)
+- 한 사용자당 하나의 점수 기록만 유지됩니다 (1:1 관계)
+- 최고 기록 갱신 시에만 점수와 플레이 시간이 업데이트됩니다
 
 ### 인덱스 및 제약조건 요약
 
@@ -193,6 +199,8 @@ ADMIN_SECRET_KEY=your_admin_secret_key
 - `users.passward`는 오타지만 실제 컬럼명이므로 수정 시 마이그레이션 필요
 - RLS는 개발 환경에서 비활성화됨
 - score 테이블은 user_id 외래키로 users와 연결
+- 점수 저장 방식: 사용자당 최고 기록만 유지 (1:1 관계)
+- 최고 기록 갱신 시에만 score와 play_time 컬럼이 업데이트됨
 
 ## API 엔드포인트
 
@@ -208,9 +216,14 @@ ADMIN_SECRET_KEY=your_admin_secret_key
 - `GET /api/users?username=이름` - 사용자 검색
 
 ### 점수
-- `POST /api/scores` - 점수 저장 (body: userId, score)
+- `POST /api/scores` - 점수 저장 (body: userId, score, playTime)
   - **중요**: Claude Code는 이 API를 절대 직접 호출하지 않습니다. 게임 오버 시 자동 저장 전용입니다.
   - 클라이언트 키 필요: `x-client-key` 헤더
+  - 동작 방식:
+    - 첫 플레이: 새 레코드 생성 (INSERT)
+    - 최고 기록 갱신: 점수와 플레이 시간 업데이트 (UPDATE)
+    - 최고 기록 미달: 저장하지 않음
+  - 응답: `{ success: true, isNewRecord: boolean, message: string }`
 - `GET /api/scores/top?limit=10` - 리더보드 (공개 API)
 - `GET /api/scores/user/:userId` - 특정 사용자 점수 조회 (공개 API)
 
